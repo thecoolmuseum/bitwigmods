@@ -752,7 +752,7 @@ final class ListEditorWidget extends dwF {
     /** A short sound of the note under the cursor. */
     private void previewCurrent() {
         Note note = current();
-        if (note != null) {
+        if (note != null && PreviewPolicy.allowed(list.clip())) {
             String problem = Sound.preview(note.key(), note.velocity());
             if (problem != null) {
                 message = problem;
@@ -762,6 +762,7 @@ final class ListEditorWidget extends dwF {
 
     /** A short sound of a pitch just set, for the note it was set on. */
     private void previewPitch(int key, double velocity) {
+        if (!PreviewPolicy.allowed(list.clip())) return;
         String problem = Sound.preview(key, velocity);
         if (problem != null) {
             message = problem;

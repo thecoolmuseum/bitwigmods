@@ -3,6 +3,7 @@
   "kit": true,
   "classpath_mods": [
     "panel-management-framework@0.3.0-dev.8",
-    "piano-roll-framework@0.2.0-dev.1"
+    "piano-roll-framework@0.2.0-dev.1",
+    "preferences-composition-framework@1.0.0"
   ]
 }

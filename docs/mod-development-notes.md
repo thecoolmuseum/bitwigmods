@@ -82,6 +82,9 @@ mise exec -- python scripts/build_mod.py <id>                            # mymod
 - 仕様: TIME / NOTE / STEP / GATE / VEL。STEP は次の行までの tick (和音は 0, 0, 120 のように最後の音だけ値を持つ)。**STEP 編集は後続を全部ずらし、TIME 編集は表示を再計算するだけ**。
 - REC が ON のときだけ数字・記号キーがステップ入力に効き、セル編集はしない。QueX のステップ値 (1–6, 7 付点, 8 3 連, 9 N 連, 0 直接 tick)、GT 倍率、VEL (0 または 127 超は KEY)、R/T、E (戻って削除)、仮想鍵盤 `Z X C V B N M ,` / `S D G H J`、`A`/`L` でオクターブ。
 - 試聴の長さは QueX と同じ 100 ms。`P` で試聴の ON/OFF と、出力先ポートの表示。
+- イベント移動・音高編集時の試聴は **Settings → Recording → List Editor → Event preview** で `Always` / `Stopped` / `None` を選ぶ。既定は `Stopped`。仮想鍵盤の発音や `P` の全体 ON/OFF とは別。設定は `PreviewPolicy` が BML の mod settings に保持し、`ListEditorPreferences` が Framework: Settings に登録する。
+- Bitwig 6.1.7 の `Stopped` 判定は、表示中のクリップ `DrA` からプロジェクト `CmH` をたどり、そのトランスポート `yrG` の `QDQ()` を読む。取得できないときは安全側で試聴しない。Bitwig 内部名なので他バージョンでは maps と実機で確認すること。
+- 2026-11-29 時点: `list-editor` 0.1.0-dev.40 はビルド照合 `CHECK_OK` と隔離 BML の `PREPARE_OK` を確認済み。**Always / Stopped / None の実際の再生・停止連動、設定 UI、再起動後の保存は未確認**。Bitwig を Patchbay から起動し、各モードで再生中と停止中のイベント移動・音高編集を試す。仮想鍵盤と `P` が従来どおりかも確認する。
 - 既知の制限・未着手: 拍子 4/4 と 960 tick/拍の固定、OVER/REPL モード、クリップランチャー選択への追従、縦スクロール同期、ピアノロールの隣への配置 (Detail Editor のレイアウトへの埋め込みが必要)、再生位置マーカー。
 
 ## 9. よくあるつまずき
