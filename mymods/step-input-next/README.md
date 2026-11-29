@@ -1,5 +1,17 @@
 # Piano Roll: Step Input Next
 
+## Experimental gate presets
+
+In the piano roll's note or time-selection right-click menu, choose **Step Input Gate** >
+**Staccato**, **Normal**, or **Slur**. The selected preset is marked with ✓. The defaults
+are 50%, 80%, and 100%; Normal is selected initially. Change each value in Bitwig's
+**Settings > Recording > Step Input Next** (1–100%). The selected preset and values persist.
+Each preset is also a Bitwig action that can be assigned a shortcut.
+
+Gate applies to the last step of a note: earlier steps held through Right remain full length.
+For example, a two-step held note with 50% gate is 1.5 steps long; the cursor still advances
+two steps. These controls and their menu placement are experimental.
+
 A copy of Step Input Arrow Advance, to be extended with more step input features. **Do not load it together with step-input-arrow-advance**: both hook the same Bitwig methods.
 
 What it does so far is what Step Input Arrow Advance does:

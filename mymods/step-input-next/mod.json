@@ -4,7 +4,7 @@
     "id": "step-input-next",
     "name": "Piano Roll: Step Input Next",
     "area": "Piano Roll",
-    "version": "0.1.0-experiment.2",
+    "version": "0.1.0-experiment.5",
     "author": "thecoolmuseum",
     "description": "Holding a key and pressing Right in step input extends the note by one step and still advances after release",
     "documentation": "readme"
@@ -14,6 +14,14 @@
     "platform": "windows",
     "architecture": "x64"
   },
+  "requires": [
+    { "id": "action-menu-composition-framework", "min_version": "0.9.0-dev.4" },
+    { "id": "preferences-composition-framework", "min_version": "1.0.0" }
+  ],
+  "registrations": [
+    { "id": "actions", "consumer": "action-menu-composition-framework", "descriptor": "actions.properties", "jar": "helper.jar" },
+    { "id": "preferences", "consumer": "preferences-composition-framework", "descriptor": "preferences.properties", "jar": "helper.jar" }
+  ],
   "resources": {
     "readme": { "kind": "file", "path": "README.md", "media_type": "text/markdown" }
   }

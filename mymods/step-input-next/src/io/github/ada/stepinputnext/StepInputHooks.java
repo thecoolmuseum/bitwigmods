@@ -43,6 +43,8 @@ public final class StepInputHooks {
     private static final Map<Integer, Double> STARTS = new LinkedHashMap<>();
     private static final Map<Integer, bjY> RELEASED_INFO = new LinkedHashMap<>();
     private static final List<Released> REPEATED = new ArrayList<>();
+    private static boolean finalGatePending;
+    private static double finalStepLength;
 
     /** Keys this mod has just written itself: Bitwig must not start them again in the same release. */
     private static final Set<Integer> WRITTEN = new HashSet<>();
@@ -61,6 +63,7 @@ public final class StepInputHooks {
                 }
             }
             MOD.log("experiment " + event + " key=" + key + " cursor=" + input.sCA()
+                + " selection=" + input.iMb() + ".." + input.gNZ()
                 + " held=" + input.Anf.keySet() + " released=" + input.byf.keySet()
                 + " deferred=" + DEFERRED + " mode=" + mode + " pending=" + notes);
         } catch (Throwable t) {
@@ -100,23 +103,50 @@ public final class StepInputHooks {
         return input.ZRB().VNw().unz(cursor + 0.001); // ZRB(): the editor; VNw(): its grid; unz: next line
     }
 
+    /** Apply the selected gate only to the final step, leaving earlier held steps intact. */
+    private static void applyGate(bjZ note, double stepLength) {
+        double length = note.MgQ();
+        if (length > 0 && stepLength > 0) {
+            double fraction = GateSettings.currentPercent() / 100.0;
+            note.Gef(Math.max(length - Math.min(length, stepLength) * (1.0 - fraction), 1e-9));
+        }
+    }
+
+    /** Bitwig writes the final group here after advancing and calculating full note lengths. */
+    @Hook(target = bjW.class, method = "Gef(Z)V", at = At.ENTRY, id = "experiment-final-gate")
+    public static void beforeWriteGroup(@This bjW input, @Arg(0) boolean preview) {
+        if (!preview && finalGatePending) {
+            finalGatePending = false;
+            for (Object item : input.unz) {
+                if (item instanceof bjZ note) applyGate(note, finalStepLength);
+            }
+        }
+    }
+
     private static void reset() {
         mode = Mode.NONE;
         DEFERRED.clear();
         STARTS.clear();
         RELEASED_INFO.clear();
         REPEATED.clear();
+        finalGatePending = false;
     }
 
     /** "Move time selection one step earlier" with a key held: stepping back erases and writes nothing. */
     @Hook(target = bjW.class, method = "beI(Lbjv;LdWa;LdWc;)V", at = At.ENTRY, id = "note-step-back")
     public static void beforeStepBack(@This bjW input) {
+        observe("back-before", input, -1);
         if (input.Anf()) { // a key is held
             mode = Mode.BACK;
             DEFERRED.clear();
             RELEASED_INFO.clear();
             REPEATED.clear();
         }
+    }
+
+    @Hook(target = bjW.class, method = "beI(Lbjv;LdWa;LdWc;)V", at = At.BEFORE_RETURN, allReturns = true, id = "experiment-back-after")
+    public static void afterStepBack(@This bjW input) {
+        observe("back-after", input, -1);
     }
 
     /** "Move time selection one step later" with a key held: the held keys extend. */
@@ -126,6 +156,11 @@ public final class StepInputHooks {
         if (input.Anf()) {
             mode = Mode.EXTEND;
         }
+    }
+
+    @Hook(target = bjW.class, method = "Gef(Lbjv;LdWa;LdWc;)V", at = At.BEFORE_RETURN, allReturns = true, id = "experiment-forward-after")
+    public static void afterStepForward(@This bjW input) {
+        observe("forward-after", input, -1);
     }
 
     /** A key is released. */
@@ -161,6 +196,7 @@ public final class StepInputHooks {
                     input.unz.remove(note); // do not let Bitwig stretch this finished note
                 }
                 note.Gef(advanced(input, released.at()) - note.sCA());
+                applyGate(note, advanced(input, released.at()) - released.at());
                 input.beI(note);
             }
             for (Map.Entry<Integer, Double> released : DEFERRED.entrySet()) {
@@ -177,6 +213,7 @@ public final class StepInputHooks {
                     }
                     if (note != null) {
                         note.Gef(advanced(input, at) - note.sCA()); // Gef(d): set its length; sCA(): its start
+                        applyGate(note, advanced(input, at) - at);
                         input.beI(note); // write it now
                         WRITTEN.add(k);
                     }
@@ -184,6 +221,8 @@ public final class StepInputHooks {
             }
             reset();
             input.beI(true); // collecting mode: Bitwig advances, stretches and writes
+            finalStepLength = advanced(input, cursor) - cursor;
+            finalGatePending = true;
         } catch (Throwable t) {
             reset();
             MOD.log("release handling failed", t);
@@ -194,6 +233,7 @@ public final class StepInputHooks {
     @Hook(target = bjW.class, method = "Gef(I)V", at = At.BEFORE_RETURN, allReturns = true, id = "release-done")
     public static void afterRelease(@This bjW input) {
         observe("release-after", input, -1);
+        finalGatePending = false;
         WRITTEN.clear();
     }
 
