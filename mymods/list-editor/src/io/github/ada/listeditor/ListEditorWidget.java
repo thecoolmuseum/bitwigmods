@@ -66,7 +66,7 @@ final class ListEditorWidget extends dwF {
     private final NoteList list = new NoteList(this::repaint);
     private int row;
     private int column;
-    private int top; // the first row shown
+    private int top; // the first display row shown (includes the REC insertion row)
     private StringBuilder entry; // what is being typed into the cell, null when nothing is
     private final StepInput step = new StepInput();
     private final StepWriter writer = new StepWriter(step, list, this::told);
@@ -260,6 +260,16 @@ final class ListEditorWidget extends dwF {
         }
     }
 
+    /** Index of the first note at or after the input position; also the insertion display row. */
+    private int markerRow(List<Note> notes) {
+        if (!step.rec()) return -1;
+        int marker = 0;
+        while (marker < notes.size() && notes.get(marker).start() < step.position() - 1e-9) {
+            marker++;
+        }
+        return marker;
+    }
+
     private void paint(ijY g) {
         startFrames(); // (the first paint starts following the Detail Editor's clip)
         double u = wGt(1000L) / 1000.0; // layout units to pixels
@@ -268,12 +278,8 @@ final class ListEditorWidget extends dwF {
         double height = cBV();
         List<Note> notes = list.notes();
         int visible = Math.max(1, (int) ((height - (HEADER + FOOTER) * u) / (ROW * u)));
-        int marker = -1; // the row the input position is in front of
+        int marker = markerRow(notes);
         if (step.rec()) {
-            marker = 0;
-            while (marker < notes.size() && notes.get(marker).start() < step.position() - 1e-9) {
-                marker++;
-            }
             if (marker < top) {
                 top = marker;
             } else if (marker > top + visible - 1) {
@@ -293,13 +299,25 @@ final class ListEditorWidget extends dwF {
         g.sCA(text.beI(0.2F));
         g.scr();
 
-        if (notes.isEmpty()) {
+        if (notes.isEmpty() && !step.rec()) {
             g.beI(COLUMN_X[0] * u, (HEADER + ROW) * u, "No notes: select a note clip (it follows the Detail Editor).", text.beI(0.6F));
         }
-        for (int i = 0; i < visible && top + i < notes.size(); i++) {
-            int r = top + i;
-            Note note = notes.get(r);
+        int displayRows = notes.size() + (marker >= 0 ? 1 : 0);
+        for (int i = 0; i < visible && top + i < displayRows; i++) {
+            int displayRow = top + i;
             double y = (HEADER + ROW * (i + 1)) * u;
+            if (displayRow == marker) {
+                g.Gef(0, y - (ROW - 4) * u, width, ROW * u);
+                g.sCA(SZB.beI(36, 61, 83));
+                g.scr();
+                g.Gef(0, y - (ROW - 4) * u, 3 * u, ROW * u);
+                g.sCA(SZB.beI(95, 173, 235));
+                g.scr();
+                g.beI(COLUMN_X[0] * u, y, NoteList.time(step.position()), SZB.beI(204, 228, 247));
+                continue;
+            }
+            int r = displayRow - (marker >= 0 && displayRow > marker ? 1 : 0);
+            Note note = notes.get(r);
             String[] cells = cells(note, r);
             if (r == row) {
                 g.Gef(0, y - (ROW - 4) * u, width, ROW * u); // the cursor's row
@@ -316,12 +334,6 @@ final class ListEditorWidget extends dwF {
             for (int c = 0; c < cells.length; c++) {
                 g.beI(COLUMN_X[c] * u, y, cells[c], text);
             }
-        }
-        if (marker >= 0) {
-            double y = (HEADER + ROW * (marker - top)) * u + 4 * u; // the top of the row it is in front of
-            g.Gef(0, y - u, width, 2 * u); // a red line where input goes
-            g.sCA(SZB.beI(214, 40, 40));
-            g.scr();
         }
         String position = (notes.isEmpty() ? 0 : row + 1) + " / " + notes.size();
         g.beI(COLUMN_X[0] * u, height - (step.rec() ? 30 : 6) * u, position + "   " + message, text.beI(0.5F));
@@ -428,8 +440,13 @@ final class ListEditorWidget extends dwF {
             return;
         }
         int onScreen = (int) Math.floor((y / u - HEADER - 4) / ROW); // the rows start under the header
-        int clicked = top + onScreen;
-        if (onScreen < 0 || clicked >= list.notes().size()) {
+        int displayRow = top + onScreen;
+        int marker = markerRow(list.notes());
+        if (onScreen < 0 || displayRow == marker) {
+            return; // header or the insertion row: keep the current position
+        }
+        int clicked = displayRow - (marker >= 0 && displayRow > marker ? 1 : 0);
+        if (clicked < 0 || clicked >= list.notes().size()) {
             return; // the header, or below the last row
         }
         int cell = 0;
