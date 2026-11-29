@@ -20,6 +20,8 @@ Mods target Bitwig 6.1.4: put its `bitwig.jar`/`libs.jar` in `bitwig/jars/6.1.4/
 
 Each mod you develop is one folder in `mymods/<mod-id>/` (BML's source layout: `mod.json`, `build.json`, `src/`, `README.md`). They are tracked in this repository; build outputs (`*.jar`, `*.zip`) are ignored.
 
+Do not commit or push Bitwig files, Bitwig-derived compile jars or disassembly dumps, or generated build artifacts such as ZIP, JAR, and class files. Keep release ZIPs locally outside Git; `.gitignore` enforces the usual generated-file exclusions. Do not force-add ignored artifacts.
+
 ```powershell
 mise exec -- python scripts/new_mod.py <mod-id> "Area: What it does" --author NAME   # scaffold mymods/<mod-id>
 mise exec -- python scripts/build_mod.py <mod-id>                                      # build -> mymods/<mod-id>/releases/

@@ -14,6 +14,7 @@
 
 ## やってはいけないこと
 
+- Bitwig のファイル、その派生物や解析ダンプ、BML のコンパイル用 JAR、mod のリリース ZIP、JAR、クラスファイルその他のビルド生成物を Git に追加・コミット・push しない。配布用の ZIP が必要な場合はローカルで生成し、Git 管理外に保つ。`.gitignore` を強制的に無視して追加しない。
 - `step-input-next` と `step-input-arrow-advance` を同時にロードしない。同じ Bitwig メソッドをフックする。
 - BML の `mods/` 直下に mod 以外のフォルダーを作らない。特に `mods/components` のような空フォルダーは、この BML では Mods 一覧の描画エラーの原因になる。正規の `components/` は BML 直下にある。
 - 一覧が空になっただけで mod 本体が原因と決めつけない。`mods/` 内の構成とログを確認する。

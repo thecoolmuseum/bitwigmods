@@ -7,6 +7,23 @@
 /maps/
 /testing/
 *.jar
+*.zip
+*.class
+*.dll
+*.exe
+*.lib
+*.exp
+*.obj
+*.so
+*.dylib
+*.o
+*.pdb
+*.tsv.gz
+*.sqlite
+*.sqlite-*
+*.jmod
+*.jsa
+/dist/
 
 # downloaded release / launcher (unpacked, not ours)
 /BML-*/
