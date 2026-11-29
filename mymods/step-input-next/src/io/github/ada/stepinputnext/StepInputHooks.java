@@ -1,6 +1,7 @@
 package io.github.ada.stepinputnext;
 
 import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,10 +39,50 @@ public final class StepInputHooks {
     /** Keys released while others were still held, with the cursor at that moment. */
     private static final Map<Integer, Double> DEFERRED = new LinkedHashMap<>();
 
+    private record Released(bjY info, double start, double at, bjZ note) {}
+    private static final Map<Integer, Double> STARTS = new LinkedHashMap<>();
+    private static final Map<Integer, bjY> RELEASED_INFO = new LinkedHashMap<>();
+    private static final List<Released> REPEATED = new ArrayList<>();
+
     /** Keys this mod has just written itself: Bitwig must not start them again in the same release. */
     private static final Set<Integer> WRITTEN = new HashSet<>();
 
     private StepInputHooks() {
+    }
+
+    /** Experiment: record Bitwig's state without changing the existing input behavior. */
+    private static void observe(String event, bjW input, int key) {
+        try {
+            StringBuilder notes = new StringBuilder();
+            for (Object item : input.unz) {
+                if (item instanceof bjZ note) {
+                    notes.append('[').append(note.beI()).append('@').append(note.sCA())
+                        .append('+').append(note.MgQ()).append(']');
+                }
+            }
+            MOD.log("experiment " + event + " key=" + key + " cursor=" + input.sCA()
+                + " held=" + input.Anf.keySet() + " released=" + input.byf.keySet()
+                + " deferred=" + DEFERRED + " mode=" + mode + " pending=" + notes);
+        } catch (Throwable t) {
+            MOD.log("experiment observation failed", t);
+        }
+    }
+
+    @Hook(target = bjW.class, method = "beI(I)V", at = At.ENTRY, id = "experiment-key-press")
+    public static void observePress(@This bjW input, @Arg(0) int key) {
+        observe("press", input, key);
+        try {
+            Double at = DEFERRED.remove(key);
+            bjY info = RELEASED_INFO.remove(key);
+            if (at != null && info != null && mode != Mode.BACK) {
+                bjZ note = pending(input, key);
+                if (note != null) input.unz.remove(note);
+                REPEATED.add(new Released(info, STARTS.getOrDefault(key, at), at, note));
+            }
+            STARTS.put(key, input.sCA());
+        } catch (Throwable t) {
+            MOD.log("experiment press handling failed", t);
+        }
     }
 
     /** The pending note of this key, or null. */
@@ -62,6 +103,9 @@ public final class StepInputHooks {
     private static void reset() {
         mode = Mode.NONE;
         DEFERRED.clear();
+        STARTS.clear();
+        RELEASED_INFO.clear();
+        REPEATED.clear();
     }
 
     /** "Move time selection one step earlier" with a key held: stepping back erases and writes nothing. */
@@ -70,12 +114,15 @@ public final class StepInputHooks {
         if (input.Anf()) { // a key is held
             mode = Mode.BACK;
             DEFERRED.clear();
+            RELEASED_INFO.clear();
+            REPEATED.clear();
         }
     }
 
     /** "Move time selection one step later" with a key held: the held keys extend. */
     @Hook(target = bjW.class, method = "Gef(Lbjv;LdWa;LdWc;)V", at = At.ENTRY, id = "note-step-forward")
     public static void beforeStepForward(@This bjW input) {
+        observe("forward-before", input, -1);
         if (input.Anf()) {
             mode = Mode.EXTEND;
         }
@@ -85,6 +132,7 @@ public final class StepInputHooks {
     @Hook(target = bjW.class, method = "Gef(I)V", at = At.ENTRY, id = "release-after-arrow")
     public static void beforeRelease(@This bjW input, @Arg(0) int key) {
         try {
+            observe("release-before", input, key);
             Map<?, ?> held = input.Anf; // keys held down, by key number
             if (!held.containsKey(key)) {
                 return;
@@ -99,12 +147,22 @@ public final class StepInputHooks {
             double cursor = input.sCA(); // sCA(): the step cursor
             if (!last) {
                 DEFERRED.put(key, cursor);
+                if (held.get(key) instanceof bjY info) RELEASED_INFO.put(key, info);
                 if (mode == Mode.EXTEND) {
                     input.beI(true); // collecting mode, so Bitwig does not write this key now
                 }
                 return;
             }
             // The last key: settle the keys released before it.
+            for (Released released : REPEATED) {
+                bjZ note = released.note();
+                if (note == null) {
+                    note = input.beI(released.info(), released.start());
+                    input.unz.remove(note); // do not let Bitwig stretch this finished note
+                }
+                note.Gef(advanced(input, released.at()) - note.sCA());
+                input.beI(note);
+            }
             for (Map.Entry<Integer, Double> released : DEFERRED.entrySet()) {
                 int k = released.getKey();
                 double at = released.getValue();
@@ -135,6 +193,7 @@ public final class StepInputHooks {
     /** The release is done: the keys written above no longer need to be kept out. */
     @Hook(target = bjW.class, method = "Gef(I)V", at = At.BEFORE_RETURN, allReturns = true, id = "release-done")
     public static void afterRelease(@This bjW input) {
+        observe("release-after", input, -1);
         WRITTEN.clear();
     }
 

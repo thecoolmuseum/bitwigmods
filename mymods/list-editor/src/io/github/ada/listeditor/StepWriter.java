@@ -59,7 +59,8 @@ final class StepWriter {
     private final StepInput step;
     private final NoteList list;
     private final Consumer<String> report; // tells the user what happened, and repaints
-    private final Map<Integer, Played> chord = new LinkedHashMap<>();
+    private final List<Played> chord = new ArrayList<>();
+    private final Map<Integer, Played> held = new LinkedHashMap<>();
     private int down; // keys of the chord not released yet
     private final List<double[]> last = new ArrayList<>(); // {key, start, end} of the notes written last
     private final ArrayDeque<Done> history = new ArrayDeque<>();
@@ -74,6 +75,7 @@ final class StepWriter {
     /** Drops what is pending (REC was turned off). */
     void reset() {
         chord.clear();
+        held.clear();
         down = 0;
         last.clear();
         history.clear();
@@ -103,19 +105,20 @@ final class StepWriter {
         if (chord.isEmpty()) {
             chordStart = step.position();
         }
-        Played before = chord.get(key);
-        if (before != null && !before.released) {
-            down--; // played again without a release
+        if (held.containsKey(key)) {
+            return; // Ignore duplicate note-on while the key is held, as QueX does.
         }
         double v = step.velocityFromKey() ? velocity / 127.0 : step.velocity() / 127.0;
-        chord.put(key, new Played(key, step.position(), v));
+        Played played = new Played(key, step.position(), v);
+        chord.add(played);
+        held.put(key, played);
         down++;
         report.accept("");
     }
 
     /** A key was released. */
     void noteOff(int key) {
-        Played played = chord.get(key);
+        Played played = held.remove(key);
         if (played == null || played.released) {
             return;
         }
@@ -190,7 +193,7 @@ final class StepWriter {
             Edit edit = PianoRoll.edit(UNDO);
             List<double[]> written = new ArrayList<>();
             List<double[]> added = new ArrayList<>();
-            for (Played played : chord.values()) {
+            for (Played played : chord) {
                 double length = Math.max(1.0 / NoteList.TICKS, played.end - played.start);
                 edit.add(clip, 0, played.key, played.start, length, played.velocity, null);
                 written.add(new double[] {played.key, played.start, played.start + length});
@@ -207,6 +210,7 @@ final class StepWriter {
             report.accept(e.getMessage() == null ? e.toString() : e.getMessage());
         } finally {
             chord.clear();
+            held.clear();
             down = 0;
         }
     }
@@ -216,6 +220,7 @@ final class StepWriter {
         if (down > 0 || !chord.isEmpty()) {
             step.setPosition(chordStart); // the chord in the making is dropped
             chord.clear();
+            held.clear();
             down = 0;
             report.accept("erased the chord being played");
             return;

@@ -14,3 +14,6 @@
 
 .vscode/
 
+
+# Machine-specific notes and local backups
+/local_docs/
