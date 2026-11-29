@@ -8,6 +8,7 @@ import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 import bitwig.obf.dLf; // a mouse press, as a gesture receives it
+import bitwig.obf.DrA; // a note clip
 import bitwig.obf.doe; // a callback before each display frame
 import bitwig.obf.dre; // a display frame
 import bitwig.obf.drf; // Bitwig's UI event loop
@@ -52,6 +53,8 @@ final class ListEditorWidget extends dwF {
 
     private ViewContext context; // what the framework built this for
     private Object lastClip; // the clip the Detail Editor showed at the last frame
+    private TimeSignature signature = TimeSignature.DEFAULT;
+    private boolean signatureFailureLogged;
     private dsB frames; // the subscription to the display frames
     private boolean subscribing;
 
@@ -122,11 +125,35 @@ final class ListEditorWidget extends dwF {
             Object clip = ClipSource.current(context.window());
             if (clip != null && clip != lastClip) { // the Detail Editor shows another clip
                 lastClip = clip;
+                signatureFailureLogged = false;
                 list.follow(PianoRoll.clip(clip));
+            }
+            if (clip instanceof DrA noteClip) {
+                readSignature(noteClip);
             }
         } catch (Throwable failure) {
             stopFrames();
             ListEditorPanels.MOD.log("could not follow the clip", failure);
+        }
+    }
+
+    /** Follow the clip's time signature, falling back to 4/4 if it cannot be read. */
+    private void readSignature(DrA clip) {
+        TimeSignature next = TimeSignature.DEFAULT;
+        try {
+            var timeline = clip.scr();
+            next = TimeSignature.of(timeline.wtb(), timeline.eNb());
+            signatureFailureLogged = false;
+        } catch (RuntimeException | LinkageError failure) {
+            if (!signatureFailureLogged) {
+                signatureFailureLogged = true;
+                ListEditorPanels.MOD.log("could not read clip time signature; using 4/4", failure);
+            }
+        }
+        if (!next.equals(signature)) {
+            signature = next;
+            step.setSignature(next);
+            repaint();
         }
     }
 
@@ -175,7 +202,7 @@ final class ListEditorWidget extends dwF {
 
     /** Step input says what happened: shown at the bottom, and the piano roll follows the input position. */
     private void told(String text) {
-        message = text.isEmpty() ? "input at " + NoteList.time(step.position()) : text + "   input at " + NoteList.time(step.position());
+        message = text.isEmpty() ? "input at " + signature.time(step.position()) : text + "   input at " + signature.time(step.position());
         PianoRollView.reveal(this, step.position(), step.position());
         OCx();
     }
@@ -313,7 +340,7 @@ final class ListEditorWidget extends dwF {
                 g.Gef(0, y - (ROW - 4) * u, 3 * u, ROW * u);
                 g.sCA(SZB.beI(95, 173, 235));
                 g.scr();
-                g.beI(COLUMN_X[0] * u, y, NoteList.time(step.position()), SZB.beI(204, 228, 247));
+                g.beI(COLUMN_X[0] * u, y, signature.time(step.position()), SZB.beI(204, 228, 247));
                 continue;
             }
             int r = displayRow - (marker >= 0 && displayRow > marker ? 1 : 0);
@@ -367,7 +394,7 @@ final class ListEditorWidget extends dwF {
     private String[] cells(Note note, int r) {
         long step = list.stepTicks(r);
         return new String[] {
-            NoteList.time(note.start()), NoteList.noteName(note.key()) + " (" + note.key() + ")",
+            signature.time(note.start()), NoteList.noteName(note.key()) + " (" + note.key() + ")",
             step < 0 ? "-" : Long.toString(step), NoteList.gate(note), NoteList.velocity(note)};
     }
 
@@ -428,7 +455,7 @@ final class ListEditorWidget extends dwF {
     }
 
     private void showInput() {
-        message = "input at " + NoteList.time(step.position());
+        message = "input at " + signature.time(step.position());
         PianoRollView.reveal(this, step.position(), step.position()); // the piano roll follows
     }
 
@@ -464,7 +491,7 @@ final class ListEditorWidget extends dwF {
         }
         if (step.rec()) {
             step.setPosition(list.notes().get(clicked).start()); // input starts at that note
-            message = "input at " + NoteList.time(step.position());
+            message = "input at " + signature.time(step.position());
         }
         if (moved) {
             showInPianoRoll();
@@ -830,7 +857,7 @@ final class ListEditorWidget extends dwF {
         try {
             switch (column) {
                 case TIME -> {
-                    double start = Entry.time(text, note.start());
+                    double start = Entry.time(text, note.start(), signature);
                     change(note, edit -> edit.move(note, start));
                 }
                 case NOTE -> {

@@ -42,8 +42,11 @@ final class StepInput {
     /** What a move of the input position goes by. */
     enum Unit { STEP, BEAT, BAR, TICK }
 
-    /** Beats in a bar. 4/4 for now: Bitwig's own time signature is to be read later. */
-    private static final double BEATS_PER_BAR = 4;
+    private TimeSignature signature = TimeSignature.DEFAULT;
+
+    void setSignature(TimeSignature signature) {
+        this.signature = signature;
+    }
 
     double position() {
         return position;
@@ -83,17 +86,19 @@ final class StepInput {
 
     /** End: the start of the bar after the one {@code lastBeat} is in (the clip's last note). */
     void moveToBarAfter(double lastBeat) {
-        setPosition((Math.floor(lastBeat / BEATS_PER_BAR + 1e-9) + 1) * BEATS_PER_BAR);
+        double bar = signature.barLength();
+        setPosition((Math.floor(lastBeat / bar + 1e-9) + 1) * bar);
     }
 
     /** Moves the input position: by the step, to the next or previous beat or bar, or by a tick. */
     void move(int direction, Unit unit) {
         double eps = 1e-9;
+        double beat = signature.beatLength(), bar = signature.barLength();
         double next = switch (unit) {
             case STEP -> position + direction * (double) step / TICKS;
-            case BEAT -> direction > 0 ? Math.floor(position + eps) + 1 : Math.ceil(position - eps) - 1;
-            case BAR -> direction > 0 ? (Math.floor(position / BEATS_PER_BAR + eps) + 1) * BEATS_PER_BAR
-                    : (Math.ceil(position / BEATS_PER_BAR - eps) - 1) * BEATS_PER_BAR;
+            case BEAT -> direction > 0 ? (Math.floor(position / beat + eps) + 1) * beat : (Math.ceil(position / beat - eps) - 1) * beat;
+            case BAR -> direction > 0 ? (Math.floor(position / bar + eps) + 1) * bar
+                    : (Math.ceil(position / bar - eps) - 1) * bar;
             case TICK -> position + direction / (double) TICKS;
         };
         setPosition(next);

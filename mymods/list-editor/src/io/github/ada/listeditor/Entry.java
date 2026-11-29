@@ -11,15 +11,15 @@ final class Entry {
     }
 
     /**
-     * A time in beats, in 4/4, from what is typed:
+     * A time in quarter-note beats from what is typed:
      * "2.1.480" in full, "2.1" (tick 0), "2" (beat 1); or, with a leading dot, only the last parts, keeping
      * the others from {@code current}: ".240" is the tick, ".3.480" the beat and tick.
      */
-    static double time(String text, double current) {
+    static double time(String text, double current, TimeSignature signature) {
         long total = Math.round(current * NoteList.TICKS);
-        long perBar = 4L * NoteList.TICKS;
-        long[] now = {Math.floorDiv(total, perBar) + 1, Math.floorMod(total, perBar) / NoteList.TICKS + 1,
-            Math.floorMod(total, (long) NoteList.TICKS)};
+        long perBar = signature.barTicks(), perBeat = signature.beatTicks();
+        long[] now = {Math.floorDiv(total, perBar) + 1, Math.floorMod(total, perBar) / perBeat + 1,
+            Math.floorMod(total, perBeat)};
         boolean partial = text.startsWith(".");
         String[] parts = (partial ? text.substring(1) : text).split("[.]", -1);
         if (parts.length > 3 || (!partial && parts[0].isEmpty())) {
@@ -37,10 +37,10 @@ final class Entry {
                 }
             }
         }
-        if (value[0] < 1 || value[1] < 1 || value[1] > 4 || value[2] < 0 || value[2] >= NoteList.TICKS) {
-            throw new IllegalArgumentException("time: bar.beat(1-4).tick(0-959)");
+        if (value[0] < 1 || value[1] < 1 || value[1] > signature.numerator() || value[2] < 0 || value[2] >= perBeat) {
+            throw new IllegalArgumentException("time: bar.beat(1-" + signature.numerator() + ").tick(0-" + (perBeat - 1) + ")");
         }
-        return (value[0] - 1) * 4.0 + (value[1] - 1) + (double) value[2] / NoteList.TICKS;
+        return ((value[0] - 1) * perBar + (value[1] - 1) * perBeat + value[2]) / (double) NoteList.TICKS;
     }
 
     /**

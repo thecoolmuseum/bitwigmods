@@ -133,16 +133,6 @@ final class NoteList {
 
     // ---------- Showing values ----------
 
-    /** Bar.beat.tick, all from 1 for bars and beats and 0 for ticks, in 4/4. */
-    static String time(double beats) {
-        long ticks = Math.round(beats * TICKS);
-        long perBar = 4L * TICKS;
-        long bar = Math.floorDiv(ticks, perBar) + 1;
-        long beat = Math.floorMod(ticks, perBar) / TICKS + 1;
-        long tick = Math.floorMod(ticks, (long) TICKS);
-        return String.format("%03d.%d.%03d", bar, beat, tick);
-    }
-
     private static final String[] NAMES = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 
     /** A key as Bitwig names it: 60 is C3. */
